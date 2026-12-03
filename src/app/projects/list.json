@@ -77,5 +77,30 @@
 			"Library"
 		],
 		"github": "https://github.com/YYsuni/archive-suni"
+	},
+	{
+		"name": "浇灌一棵世界树•纳西妲生贺特别企划",
+		"year": 2026,
+		"image": "blob:https://www.pastonce.cn/206df2c9-66fb-476a-a6f0-998afb04f931",
+		"url": "https://nahida-1027.pages.dev",
+		"description": "2026年纳西妲生日前两周，借助Codex开发的一个生贺企划项目，为自推聊表心意。\n玩法整体参考了pvz中的智慧树，已通过Cloudflare Pages & Workers托管并代理，可用本站的子路径访问。",
+		"tags": [
+			"Vite",
+			"React",
+			"Cloudflare"
+		],
+		"github": "https://github.com/pastonce/1027WaterAIrminsul.git"
+	},
+	{
+		"name": "魔卡少女樱•库洛牌 & 小樱牌",
+		"year": 2026,
+		"image": "blob:https://www.pastonce.cn/cfc4ee2a-38b9-4c9f-8ed1-67fdc10f2031",
+		"url": "https://cardcaptor-sakura.pages.dev/",
+		"description": "2026年9月心血来潮，借助Claude+DeepSeek完成的一个不算很复杂但效果很不错的静态网页，为我所爱。",
+		"tags": [
+			"html",
+			"Cloudflare"
+		],
+		"github": "https://github.com/pastonce/Cardcaptor-Sakura.git"
 	}
 ]
