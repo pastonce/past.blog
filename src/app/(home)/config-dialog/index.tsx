@@ -24,6 +24,8 @@ type TabType = 'site' | 'color' | 'dark' | 'layout'
 export default function ConfigDialog({ open, onClose }: ConfigDialogProps) {
 	const { isAuth, setPrivateKey } = useAuthStore()
 	const { siteContent, setSiteContent, cardStyles, setCardStyles, regenerateBubbles } = useConfigStore()
+	const christmasPreview = useConfigStore(state => state.christmasPreview)
+	const setChristmasPreview = useConfigStore(state => state.setChristmasPreview)
 	const [formData, setFormData] = useState<SiteContent>(siteContent)
 	const [cardStylesData, setCardStylesData] = useState<CardStyles>(cardStyles)
 	const [originalData, setOriginalData] = useState<SiteContent>(siteContent)
@@ -277,6 +279,11 @@ export default function ConfigDialog({ open, onClose }: ConfigDialogProps) {
 						<SiteSettings
 							formData={formData}
 							setFormData={setFormData}
+							christmasPreview={christmasPreview}
+							onToggleChristmasPreview={() => {
+								setChristmasPreview(!christmasPreview)
+								onClose()
+							}}
 							faviconItem={faviconItem}
 							setFaviconItem={setFaviconItem}
 							avatarItem={avatarItem}

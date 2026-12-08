@@ -112,7 +112,7 @@ export default function StatusCard({
   // const isSinglePanel = resolvedSnapshots.length <= 1;
 
   return (
-    <div className="status-card">
+    <div className="status-card" data-snow-surface="">
       {/* 迁移到 /status 页面下 */}
       {/* <Header
         serverTime={current?.server_time}

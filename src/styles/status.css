@@ -319,6 +319,10 @@
   overflow: hidden;
 }
 
+[data-christmas] .sakura-container {
+  display: none;
+}
+
 .status-page .sakura-petal {
   position: absolute;
   top: -30px;

@@ -20,12 +20,14 @@ interface ConfigStore {
 	cardStyles: CardStyles
 	regenerateKey: number
 	configDialogOpen: boolean
+	christmasPreview: boolean
 	setSiteContent: (content: SiteContent) => void
 	setCardStyles: (styles: CardStyles) => void
 	resetSiteContent: () => void
 	resetCardStyles: () => void
 	regenerateBubbles: () => void
 	setConfigDialogOpen: (open: boolean) => void
+	setChristmasPreview: (preview: boolean) => void
 }
 
 export const useConfigStore = create<ConfigStore>((set, get) => ({
@@ -33,14 +35,15 @@ export const useConfigStore = create<ConfigStore>((set, get) => ({
 	cardStyles: { ...initialCardStyles },
 	regenerateKey: 0,
 	configDialogOpen: false,
+	christmasPreview: false,
 	setSiteContent: (content: SiteContent) => {
-		set({ siteContent: content })
+		set({ siteContent: content, christmasPreview: false })
 	},
 	setCardStyles: (styles: CardStyles) => {
 		set({ cardStyles: styles })
 	},
 	resetSiteContent: () => {
-		set({ siteContent: { ...siteContent } })
+		set({ siteContent: { ...siteContent }, christmasPreview: false })
 	},
 	resetCardStyles: () => {
 		set({ cardStyles: { ...initialCardStyles } })
@@ -50,6 +53,9 @@ export const useConfigStore = create<ConfigStore>((set, get) => ({
 	},
 	setConfigDialogOpen: (open: boolean) => {
 		set({ configDialogOpen: open })
+	},
+	setChristmasPreview: (preview: boolean) => {
+		set({ christmasPreview: preview })
 	}
 }))
 

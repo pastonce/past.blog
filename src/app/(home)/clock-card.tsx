@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, type CSSProperties } from 'react'
 import { useRouter } from 'next/navigation'
 import Card from '@/components/card'
 import { useCenterStore } from '@/hooks/use-center'
@@ -31,6 +31,7 @@ export default function ClockCard() {
 	const hours = time.getHours().toString().padStart(2, '0')
 	const minutes = time.getMinutes().toString().padStart(2, '0')
 	const seconds = time.getSeconds().toString().padStart(2, '0')
+	const face = showSeconds ? `${hours}:${minutes}:${seconds}` : `${hours}:${minutes}`
 
 	const x = styles.offsetX !== null ? center.x + styles.offsetX : center.x + CARD_SPACING + hiCardStyles.width / 2
 	const y = styles.offsetY !== null ? center.y + styles.offsetY : center.y - styles.offset - styles.height
@@ -38,53 +39,35 @@ export default function ClockCard() {
 	return (
 		<HomeDraggableLayer cardKey='clockCard' x={x} y={y} width={styles.width} height={styles.height}>
 			<Card order={styles.order} width={styles.width} height={styles.height} x={x} y={y} className='p-2'>
-				{siteContent.enableChristmas && (
-					<>
-						<img
-							src='/images/christmas/snow-5.webp'
-							alt='Christmas decoration'
-							className='pointer-events-none absolute'
-							style={{ width: 60, left: 2, bottom: 2, opacity: 0.6 }}
-						/>
-						<img
-							src='/images/christmas/snow-6.webp'
-							alt='Christmas decoration'
-							className='pointer-events-none absolute'
-							style={{ width: 80, right: -4, top: -10, opacity: 0.6 }}
-						/>
-					</>
-				)}
-				<div
+				<button
+					type='button'
+					aria-label={`打开时钟，当前时间 ${face}`}
 					onClick={() => {
 						if (!editing) {
 							router.push('/clock')
 						}
 					}}
 					className='bg-secondary/20 card-rounded flex h-full w-full cursor-pointer items-center justify-center gap-1.5 p-2'>
-					<SevenSegmentDigit value={parseInt(hours[0])} />
-					<SevenSegmentDigit value={parseInt(hours[1])} />
-					<Colon />
-					<SevenSegmentDigit value={parseInt(minutes[0])} />
-					<SevenSegmentDigit value={parseInt(minutes[1])} />
-					{showSeconds && (
-						<>
-							<Colon />
-							<SevenSegmentDigit value={parseInt(seconds[0])} />
-							<SevenSegmentDigit value={parseInt(seconds[1])} />
-						</>
+					{Array.from(face, (glyph, index) =>
+						glyph === ':' ? (
+							<Colon key={index} />
+						) : (
+							<span
+								key={index}
+								aria-hidden='true'
+								className='home-clock-digit'
+								style={{ '--snow-digit-offset': `${(Number(glyph) * 100) / 9}%` } as CSSProperties}>
+								<SevenSegmentDigit value={Number(glyph)} />
+							</span>
+						)
 					)}
-				</div>
+				</button>
 			</Card>
 		</HomeDraggableLayer>
 	)
 }
 
-interface SevenSegmentDigitProps {
-	value: number
-	className?: string
-}
-
-function SevenSegmentDigit({ value, className }: SevenSegmentDigitProps) {
+function SevenSegmentDigit({ value }: { value: number }) {
 	const segmentMap = {
 		0: [true, true, true, true, true, true, false],
 		1: [false, true, true, false, false, false, false],
@@ -103,7 +86,7 @@ function SevenSegmentDigit({ value, className }: SevenSegmentDigitProps) {
 	const inactiveColor = 'rgba(0, 0, 0, 0.05)'
 
 	return (
-		<svg width='29' height='52' viewBox='0 0 29 52' fill='none' xmlns='http://www.w3.org/2000/svg' className={className}>
+		<svg width='29' height='52' viewBox='0 0 29 52' fill='none' xmlns='http://www.w3.org/2000/svg'>
 			<path
 				d='M4.20248 3.49482C2.82797 2.27303 3.69218 0 5.53121 0H22.6867C24.5522 0 25.4019 2.32821 23.975 3.52982L23.5791 3.86316C23.2186 4.16681 22.7623 4.33333 22.2909 4.33333H5.90621C5.41638 4.33333 4.94359 4.15358 4.57748 3.82815L4.20248 3.49482Z'
 				fill={segments[0] ? activeColor : inactiveColor}
@@ -136,11 +119,11 @@ function SevenSegmentDigit({ value, className }: SevenSegmentDigitProps) {
 	)
 }
 
-function Colon({ className }: { className?: string }) {
+function Colon() {
 	return (
-		<div className={`flex flex-col justify-center gap-2 ${className}`}>
-			<div className='bg-primary h-1.5 w-1.5' />
-			<div className='bg-primary h-1.5 w-1.5' />
-		</div>
+		<span aria-hidden='true' className='home-clock-colon flex shrink-0 flex-col justify-center gap-2'>
+			<span className='bg-primary h-1.5 w-1.5' />
+			<span className='bg-primary h-1.5 w-1.5' />
+		</span>
 	)
 }

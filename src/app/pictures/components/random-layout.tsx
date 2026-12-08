@@ -83,6 +83,7 @@ const buildUrlList = (pictures: Picture[]): UrlItem[] => {
 
 let lastZIndex = 10
 const TOP_Z_INDEX = 9999
+const PHOTO_FRAME_WIDTH = 8
 
 const formatUploadedAt = (uploadedAt?: string) => {
 	if (!uploadedAt) return ''
@@ -246,7 +247,7 @@ const FloatingImage = ({
 				initial={{
 					width: displaySize.width,
 					height: displaySize.height,
-					borderWidth: 8,
+					borderWidth: PHOTO_FRAME_WIDTH,
 					zIndex,
 					left: centerX + position.x,
 					top: centerY + position.y,
@@ -282,14 +283,25 @@ const FloatingImage = ({
 								y: dragOffset.y,
 								width: displaySize.width,
 								height: displaySize.height,
-								borderWidth: 8
+								borderWidth: PHOTO_FRAME_WIDTH
 							}
 				}
 				transition={{ type: 'tween', ease: 'easeOut' }}
+				data-snow-surface={isZoomed ? undefined : 'photo'}
 				className={cn(
 					'pointer-events-auto absolute origin-center -translate-1/2 cursor-pointer shadow-xl transition-[scale]',
 					!isEditMode && !isZoomed && 'hover:scale-105'
 				)}>
+				{!isZoomed && (
+					<canvas
+						aria-hidden='true'
+						data-snow-photo=''
+						width={1}
+						height={1}
+						style={{ marginBottom: PHOTO_FRAME_WIDTH - 1 }}
+						className='photo-snow-ledge pointer-events-none absolute bottom-full left-0 h-3 w-full'
+					/>
+				)}
 				<motion.img
 					src={url}
 					onLoad={event => {

@@ -2,6 +2,7 @@
 import { PropsWithChildren } from 'react'
 import { useCenterInit } from '@/hooks/use-center'
 import BlurredBubblesBackground from './backgrounds/blurred-bubbles'
+import SnowfallBackground from './backgrounds/snowfall'
 import NavCard from '@/components/nav-card'
 import { Toaster } from 'sonner'
 import { CircleCheckIcon, InfoIcon, Loader2Icon, OctagonXIcon, TriangleAlertIcon } from 'lucide-react'
@@ -17,7 +18,7 @@ export default function Layout({ children }: PropsWithChildren) {
 	useCenterInit()
 	useSizeInit()
 	useThemeInit()
-	const { cardStyles, siteContent, regenerateKey } = useConfigStore()
+	const { cardStyles, siteContent, regenerateKey, christmasPreview } = useConfigStore()
 	const mode = useThemeStore(state => state.mode)
 	const appearance = getThemeAppearance(siteContent, mode)
 	const { maxSM, init } = useSize()
@@ -58,12 +59,12 @@ export default function Layout({ children }: PropsWithChildren) {
 			)}
 			<BlurredBubblesBackground colors={appearance.backgroundColors} alpha={mode === 'dark' ? 0.55 : 0.8} regenerateKey={regenerateKey} />
 
-			<main className='relative z-10 h-full'>
+			<SnowfallBackground enabled={siteContent.enableChristmas} preview={christmasPreview}>
 				{children}
 				<NavCard />
 
 				{!maxSM && cardStyles.musicCard?.enabled !== false && <MusicCard />}
-			</main>
+			</SnowfallBackground>
 			<ThemeToggle />
 
 			{maxSM && init && <ScrollTopButton className='bg-brand/20 fixed right-6 bottom-8 z-50 shadow-md' />}

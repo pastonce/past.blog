@@ -1,0 +1,52 @@
+[data-snow-layer='front'] {
+	color: #eaf1e9;
+	color: color-mix(in srgb, #edf3eb 91%, var(--color-brand));
+}
+
+.dark [data-snow-layer='front'] {
+	color: #8eacc8;
+}
+
+.photo-snow-ledge {
+	display: none;
+}
+
+[data-christmas] .photo-snow-ledge {
+	display: block;
+}
+
+[data-christmas] [data-snow-wordmark] {
+	display: inline-block;
+	min-width: 2.6em;
+	white-space: nowrap;
+	-webkit-text-fill-color: transparent;
+	background: url('/images/christmas/past-lettering.webp') center 57% / contain no-repeat;
+}
+
+.home-clock-digit {
+	display: block;
+	width: 29px;
+	min-width: 0;
+	aspect-ratio: 29 / 52;
+}
+
+.home-clock-digit svg {
+	display: block;
+	width: 100%;
+	height: 100%;
+}
+
+[data-christmas] .home-clock-digit {
+	/* The ten equal-width slots are arranged from 0 to 9. */
+	background: url('/images/christmas/clock-numerals.webp') var(--snow-digit-offset) center / 1000% 100% no-repeat;
+}
+
+[data-christmas] .home-clock-digit svg {
+	visibility: hidden;
+}
+
+[data-christmas] .home-clock-colon > span {
+	border-radius: 50%;
+	background: linear-gradient(#fcffff 20%, #7aa4bf 68%, #456483);
+	box-shadow: 0 1px 1px #294d6659;
+}

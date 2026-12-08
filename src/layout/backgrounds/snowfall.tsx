@@ -1,89 +1,62 @@
 'use client'
-import { useEffect, useState } from 'react'
-import { motion } from 'motion/react'
 
-interface Snowflake {
-	id: number
-	type: 'dot' | 'image'
-	imageIndex?: number
-	size: number
-	duration: number
-	delay: number
-	left: number
-	rotate: number
-}
+import { useEffect, useRef, useState, type PropsWithChildren } from 'react'
+import { usePathname } from 'next/navigation'
+import { isChristmasSeason } from './snowpack'
+import { startSnowfall } from './snowfall-canvas'
 
-const SNOWFLAKE_IMAGES = ['/images/christmas/snowflake/1.webp', '/images/christmas/snowflake/2.webp', '/images/christmas/snowflake/3.webp']
-const DOT_RATIO = 0.8
+type Props = PropsWithChildren<{ enabled: boolean; preview: boolean }>
 
-export default function SnowfallBackground({ zIndex, count = 125 }: { zIndex: number; count?: number }) {
-	const [snowflakes, setSnowflakes] = useState<Snowflake[]>([])
+export default function SnowfallBackground({ enabled, preview, children }: Props) {
+	const pathname = usePathname()
+	const quiet = pathname?.startsWith('/blog/') || pathname === '/write' || pathname?.startsWith('/write/')
+	const [inSeason, setInSeason] = useState(false)
+	const scene = useRef<HTMLElement>(null)
+	const rear = useRef<HTMLCanvasElement>(null)
+	const front = useRef<HTMLCanvasElement>(null)
+	const active = preview || (enabled && inSeason)
 
 	useEffect(() => {
-		const generateSnowflakes = () => {
-			const newSnowflakes: Snowflake[] = []
-			for (let i = 0; i < count; i++) {
-				const isDot = Math.random() < DOT_RATIO
-				const size = isDot ? Math.random() * 10 + 5 : Math.random() * 40 + 20
-				const duration = Math.random() * 20 + 20
-				const delay = Math.random() * 40
-				const left = Math.random() * 120
-				const imageIndex = isDot ? undefined : Math.floor(Math.random() * SNOWFLAKE_IMAGES.length)
-				const rotate = Math.random() * 360 + 180
-
-				newSnowflakes.push({
-					id: i,
-					type: isDot ? 'dot' : 'image',
-					imageIndex,
-					size,
-					duration,
-					delay,
-					left,
-					rotate
-				})
-			}
-			setSnowflakes(newSnowflakes)
+		if (!enabled) return
+		let timer = 0
+		const sync = () => {
+			const now = new Date()
+			setInSeason(isChristmasSeason(now))
+			window.clearTimeout(timer)
+			// 对齐浏览器本地整分钟，跨过季节起止的午夜时自动切换。
+			timer = window.setTimeout(sync, 60_000 - (now.getTime() % 60_000))
 		}
+		sync()
+		window.addEventListener('pageshow', sync)
+		document.addEventListener('visibilitychange', sync)
+		return () => {
+			window.clearTimeout(timer)
+			window.removeEventListener('pageshow', sync)
+			document.removeEventListener('visibilitychange', sync)
+		}
+	}, [enabled])
 
-		generateSnowflakes()
-	}, [count])
+	useEffect(() => {
+		if (active && scene.current && rear.current && front.current) {
+			return startSnowfall(scene.current, rear.current, front.current, preview)
+		}
+	}, [active, preview])
 
 	return (
-		<motion.div
-			animate={{ opacity: 1 }}
-			initial={{ opacity: 0 }}
-			transition={{ duration: 1 }}
-			className='pointer-events-none fixed inset-0 z-0 overflow-hidden'
-			style={{ zIndex }}>
-			{snowflakes.map(snowflake => (
-				<motion.div
-					key={snowflake.id}
-					className='absolute'
-					style={{
-						top: -200,
-						left: `${snowflake.left}%`,
-						width: `${snowflake.size}px`,
-						height: `${snowflake.size}px`
-					}}
-					initial={{ y: 0, x: 0 }}
-					animate={{
-						y: window.innerHeight + 200,
-						x: `-${(Math.random() * window.innerWidth) / 5}px`,
-						rotate: snowflake.type === 'image' ? snowflake.rotate : 0
-					}}
-					transition={{
-						duration: snowflake.duration,
-						delay: snowflake.delay,
-						repeat: Infinity,
-						ease: 'linear'
-					}}>
-					{snowflake.type === 'dot' ? (
-						<div className='h-full w-full rounded-full bg-white' />
-					) : (
-						<img src={SNOWFLAKE_IMAGES[snowflake.imageIndex!]} alt='' className='h-full w-full object-contain' draggable={false} />
-					)}
-				</motion.div>
-			))}
-		</motion.div>
+		<>
+			{active && <canvas ref={rear} aria-hidden='true' data-snow-layer='rear' className='pointer-events-none fixed inset-0 z-1 size-full' />}
+			<main ref={scene} data-christmas={active ? '' : undefined} className='relative z-10 h-full'>
+				{children}
+				{active && (
+					<canvas
+						ref={front}
+						aria-hidden='true'
+						data-snow-layer='front'
+						data-snow-quiet={quiet ? '' : undefined}
+						className='pointer-events-none fixed inset-0 z-20 size-full'
+					/>
+				)}
+			</main>
+		</>
 	)
 }

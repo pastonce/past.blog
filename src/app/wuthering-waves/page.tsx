@@ -119,6 +119,7 @@ export default function Page() {
 				onChange={e => setInput(e.target.value)}
 				rows={5}
 				spellCheck={false}
+				data-snow-surface=''
 				className='bg-card text-foreground focus-visible:ring-ring w-full resize-y rounded-md border px-3 py-2 font-mono text-sm focus-visible:ring-2 focus-visible:outline-none'
 				style={{ maxHeight: '7.5rem' }}
 				placeholder='[{"cardPoolType":"…","qualityLevel":4,"name":"…",...}, ...]'

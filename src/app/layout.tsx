@@ -1,4 +1,5 @@
 import '@/styles/globals.css'
+import '@/styles/snow.css'
 
 import type { Metadata } from 'next'
 import { Analytics } from '@vercel/analytics/next'

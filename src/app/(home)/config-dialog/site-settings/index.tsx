@@ -15,6 +15,8 @@ export type { FileItem, ArtImageUploads, BackgroundImageUploads, SocialButtonIma
 interface SiteSettingsProps {
 	formData: SiteContent
 	setFormData: React.Dispatch<React.SetStateAction<SiteContent>>
+	christmasPreview: boolean
+	onToggleChristmasPreview: () => void
 	faviconItem: FileItem | null
 	setFaviconItem: React.Dispatch<React.SetStateAction<FileItem | null>>
 	avatarItem: FileItem | null
@@ -30,6 +32,8 @@ interface SiteSettingsProps {
 export function SiteSettings({
 	formData,
 	setFormData,
+	christmasPreview,
+	onToggleChristmasPreview,
 	faviconItem,
 	setFaviconItem,
 	avatarItem,
@@ -115,6 +119,8 @@ export function SiteSettings({
 					/>
 					<span className='text-sm font-medium'>启用文章分类</span>
 				</label>
+			</div>
+			<div className='flex flex-wrap items-center gap-3'>
 				<label className='flex items-center gap-2'>
 					<input
 						type='checkbox'
@@ -122,8 +128,11 @@ export function SiteSettings({
 						onChange={e => setFormData({ ...formData, enableChristmas: e.target.checked })}
 						className='accent-brand h-4 w-4 rounded'
 					/>
-					<span className='text-sm font-medium'>开启圣诞节</span>
+					<span className='text-sm font-medium'>圣诞季自动下雪（12 月 18 日至次年 1 月 1 日）</span>
 				</label>
+				<button type='button' onClick={onToggleChristmasPreview} className='bg-card rounded-xl border px-3 py-2 text-xs'>
+					{christmasPreview ? '结束雪景预览' : '预览雪景'}
+				</button>
 			</div>
 
 			<HatSection formData={formData} setFormData={setFormData} />
