@@ -12,8 +12,13 @@ export type PushProjectsParams = {
 	imageItems?: Map<string, ImageItem>
 }
 
-export async function pushProjects(params: PushProjectsParams): Promise<void> {
+export async function pushProjects(params: PushProjectsParams): Promise<Project[]> {
 	const { projects, imageItems } = params
+	for (const project of projects) {
+		if (/^blob:/i.test(project.image) && imageItems?.get(project.image)?.type !== 'file') {
+			throw new Error(`请重新上传「${project.name}」的项目图标`)
+		}
+	}
 
 	const token = await getAuthToken()
 
@@ -26,19 +31,19 @@ export async function pushProjects(params: PushProjectsParams): Promise<void> {
 	toast.info('正在准备文件...')
 
 	const treeItems: TreeItem[] = []
-	const uploadedHashes = new Set<string>()
+	const uploadedFiles = new Set<string>()
 	let updatedProjects = [...projects]
 
 	if (imageItems && imageItems.size > 0) {
 		toast.info('正在上传图片...')
-		for (const [url, imageItem] of imageItems.entries()) {
-			if (imageItem.type === 'file') {
+		for (const [previewUrl, imageItem] of imageItems.entries()) {
+			if (imageItem.type === 'file' && projects.some(p => p.image === previewUrl)) {
 				const hash = imageItem.hash || (await hashFileSHA256(imageItem.file))
 				const ext = getFileExt(imageItem.file.name)
 				const filename = `${hash}${ext}`
 				const publicPath = `/images/project/${filename}`
 
-				if (!uploadedHashes.has(hash)) {
+				if (!uploadedFiles.has(filename)) {
 					const path = `public/images/project/${filename}`
 					const contentBase64 = await fileToBase64NoPrefix(imageItem.file)
 					const blobData = await createBlob(token, GITHUB_CONFIG.OWNER, GITHUB_CONFIG.REPO, contentBase64, 'base64')
@@ -48,10 +53,10 @@ export async function pushProjects(params: PushProjectsParams): Promise<void> {
 						type: 'blob',
 						sha: blobData.sha
 					})
-					uploadedHashes.add(hash)
+					uploadedFiles.add(filename)
 				}
 
-				updatedProjects = updatedProjects.map(p => (p.url === url ? { ...p, image: publicPath } : p))
+				updatedProjects = updatedProjects.map(p => (p.image === previewUrl ? { ...p, image: publicPath } : p))
 			}
 		}
 	}
@@ -75,5 +80,6 @@ export async function pushProjects(params: PushProjectsParams): Promise<void> {
 	await updateRef(token, GITHUB_CONFIG.OWNER, GITHUB_CONFIG.REPO, `heads/${GITHUB_CONFIG.BRANCH}`, commitData.sha)
 
 	toast.success('发布成功！')
+	return updatedProjects
 }
 

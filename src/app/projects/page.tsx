@@ -18,22 +18,21 @@ export default function Page() {
 	const [isSaving, setIsSaving] = useState(false)
 	const [editingProject, setEditingProject] = useState<Project | null>(null)
 	const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false)
-	const [imageItems, setImageItems] = useState<Map<string, ImageItem>>(new Map())
+	const pendingImages = useRef(new Map<string, ImageItem>())
 	const keyInputRef = useRef<HTMLInputElement>(null)
 
 	const { isAuth, setPrivateKey } = useAuthStore()
 	const { siteContent } = useConfigStore()
 	const hideEditButton = siteContent.hideEditButton ?? false
 
-	const handleUpdate = (updatedProject: Project, oldProject: Project, imageItem?: ImageItem) => {
-		setProjects(prev => prev.map(p => (p.url === oldProject.url ? updatedProject : p)))
-		if (imageItem) {
-			setImageItems(prev => {
-				const newMap = new Map(prev)
-				newMap.set(updatedProject.url, imageItem)
-				return newMap
-			})
-		}
+	const clearPendingImages = () => {
+		for (const preview of pendingImages.current.keys()) URL.revokeObjectURL(preview)
+		pendingImages.current.clear()
+	}
+
+	const handleUpdate = (updatedProject: Project, oldProject: Project | null, imageItem?: ImageItem) => {
+		if (imageItem?.type === 'file') pendingImages.current.set(imageItem.previewUrl, imageItem)
+		setProjects(prev => (oldProject ? prev.map(p => (p === oldProject ? updatedProject : p)) : [...prev, updatedProject]))
 	}
 
 	const handleAdd = () => {
@@ -41,13 +40,8 @@ export default function Page() {
 		setIsCreateDialogOpen(true)
 	}
 
-	const handleSaveProject = (updatedProject: Project) => {
-		if (editingProject) {
-			const updated = projects.map(p => (p.url === editingProject.url ? updatedProject : p))
-			setProjects(updated)
-		} else {
-			setProjects([...projects, updatedProject])
-		}
+	const handleSaveProject = (updatedProject: Project, imageItem?: ImageItem) => {
+		handleUpdate(updatedProject, editingProject, imageItem)
 	}
 
 	const handleDelete = (project: Project) => {
@@ -79,13 +73,14 @@ export default function Page() {
 		setIsSaving(true)
 
 		try {
-			await pushProjects({
+			const saved = await pushProjects({
 				projects,
-				imageItems
+				imageItems: new Map(pendingImages.current)
 			})
 
-			setOriginalProjects(projects)
-			setImageItems(new Map())
+			setProjects(saved)
+			setOriginalProjects(saved)
+			clearPendingImages()
 			setIsEditMode(false)
 			toast.success('保存成功！')
 		} catch (error: any) {
@@ -98,7 +93,7 @@ export default function Page() {
 
 	const handleCancel = () => {
 		setProjects(originalProjects)
-		setImageItems(new Map())
+		clearPendingImages()
 		setIsEditMode(false)
 	}
 

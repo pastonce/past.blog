@@ -25,25 +25,20 @@ interface ProjectCardProps {
 	onDelete?: () => void
 }
 
-export function ProjectCard({ project, isEditMode = false, onUpdate, onDelete }: ProjectCardProps) {
+export function ProjectCard({ project: localProject, isEditMode = false, onUpdate, onDelete }: ProjectCardProps) {
 	const [isEditing, setIsEditing] = useState(false)
 	const { maxSM } = useSize()
-	const [localProject, setLocalProject] = useState(project)
 	const [showImageDialog, setShowImageDialog] = useState(false)
-	const [imageItem, setImageItem] = useState<ImageItem | null>(null)
 
 	const handleFieldChange = (field: keyof Project, value: any) => {
 		const updated = { ...localProject, [field]: value }
-		setLocalProject(updated)
-		onUpdate?.(updated, project, imageItem || undefined)
+		onUpdate?.(updated, localProject)
 	}
 
 	const handleImageSubmit = (image: ImageItem) => {
-		setImageItem(image)
 		const imageUrl = image.type === 'url' ? image.url : image.previewUrl
 		const updated = { ...localProject, image: imageUrl }
-		setLocalProject(updated)
-		onUpdate?.(updated, project, image)
+		onUpdate?.(updated, localProject, image)
 	}
 
 	const handleTagsChange = (tagsStr: string) => {
@@ -55,9 +50,7 @@ export function ProjectCard({ project, isEditMode = false, onUpdate, onDelete }:
 	}
 
 	const handleCancel = () => {
-		setLocalProject(project)
 		setIsEditing(false)
-		setImageItem(null)
 	}
 
 	const canEdit = isEditMode && isEditing

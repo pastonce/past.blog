@@ -58,7 +58,17 @@ const list = [
 	}
 ]
 
-const extraSize = 8
+function NavHighlight({ row = false }: { row?: boolean }) {
+	return (
+		<motion.span
+			aria-hidden='true'
+			layoutId='nav-hover'
+			className={cn('pointer-events-none absolute -z-10 rounded-full border', row ? 'inset-0' : 'size-11')}
+			transition={{ type: 'spring', stiffness: 400, damping: 30 }}
+			style={{ backgroundImage: 'linear-gradient(to right bottom, var(--color-border) 60%, var(--color-card) 100%)' }}
+		/>
+	)
+}
 
 export default function NavCard() {
 	const pathname = usePathname()
@@ -66,6 +76,8 @@ export default function NavCard() {
 	const [show, setShow] = useState(false)
 	const { maxSM } = useSize()
 	const [hoveredIndex, setHoveredIndex] = useState<number>(0)
+	const [searchHovered, setSearchHovered] = useState(false)
+	const [focusedIndex, setFocusedIndex] = useState<number | null>(null)
 	const { siteContent, cardStyles } = useConfigStore()
 	const styles = cardStyles.navCard
 	const hiCardStyles = cardStyles.hiCard
@@ -86,7 +98,17 @@ export default function NavCard() {
 	}, [pathname])
 	if (maxSM) form = 'icons'
 
-	const itemHeight = form === 'full' ? 52 : 28
+	const highlightedIndex = searchHovered ? list.length : (focusedIndex ?? hoveredIndex)
+	const searchButton = (
+		<SearchButton
+			variant={form}
+			highlight={highlightedIndex === list.length ? <NavHighlight /> : null}
+			onMouseEnter={() => setSearchHovered(true)}
+			onMouseLeave={() => setSearchHovered(false)}
+			onFocus={() => setFocusedIndex(list.length)}
+			onBlur={() => setFocusedIndex(null)}
+		/>
+	)
 
 	let position = useMemo(() => {
 		if (form === 'full') {
@@ -145,12 +167,12 @@ export default function NavCard() {
 					className={clsx(
 						form != 'full' && 'overflow-hidden',
 						form === 'mini' && 'flex items-center gap-2 p-3',
-						form === 'icons' && 'flex items-center gap-4 p-3 max-sm:gap-3 max-sm:p-2'
+						form === 'icons' && 'flex items-center justify-center gap-4 p-3 max-sm:gap-3 max-sm:p-2'
 					)}>
 					{form === 'full' ? (
 						<div className='flex items-center gap-2'>
 							{homeLink}
-							<SearchButton variant='full' />
+							{searchButton}
 						</div>
 					) : (
 						homeLink
@@ -161,45 +183,30 @@ export default function NavCard() {
 							{form !== 'icons' && <div className='text-secondary mt-6 text-sm uppercase'>General</div>}
 
 							<div className={cn('relative mt-2 space-y-2', form === 'icons' && 'mt-0 flex items-center gap-6 space-y-0 max-sm:gap-4')}>
-								<motion.div
-									className='absolute max-w-[230px] rounded-full border'
-									layoutId='nav-hover'
-									initial={false}
-									animate={
-										form === 'icons'
-											? {
-													left: hoveredIndex * (itemHeight + (maxSM ? 16 : 24)) - extraSize,
-													top: -extraSize,
-													width: itemHeight + extraSize * 2,
-													height: itemHeight + extraSize * 2
-												}
-											: { top: hoveredIndex * (itemHeight + 8), left: 0, width: '100%', height: itemHeight }
-									}
-									transition={{
-										type: 'spring',
-										stiffness: 400,
-										damping: 30
-									}}
-									style={{ backgroundImage: 'linear-gradient(to right bottom, var(--color-border) 60%, var(--color-card) 100%)' }}
-								/>
-
 								{list.map((item, index) => (
 									<Link
 										key={item.href}
 										href={item.href}
-										className={cn('text-secondary text-md relative z-10 flex items-center gap-3 rounded-full px-5 py-3', form === 'icons' && 'p-0')}
-										onMouseEnter={() => setHoveredIndex(index)}>
+										className={cn('text-secondary text-md relative z-10 flex items-center gap-3 rounded-full px-5 py-3', form === 'icons' && 'justify-center p-0')}
+										onFocus={() => setFocusedIndex(index)}
+										onBlur={() => setFocusedIndex(null)}
+										onMouseEnter={() => {
+											setFocusedIndex(null)
+											setHoveredIndex(index)
+										}}>
+										{highlightedIndex === index && <NavHighlight row={form === 'full'} />}
 										<div className='flex h-7 w-7 items-center justify-center'>
-											{hoveredIndex == index ? <item.iconActive className='text-brand absolute h-7 w-7' /> : <item.icon className='absolute h-7 w-7' />}
+											{highlightedIndex === index ? <item.iconActive className='text-brand absolute h-7 w-7' /> : <item.icon className='absolute h-7 w-7' />}
 										</div>
-										{form !== 'icons' && <span className={clsx(index == hoveredIndex && 'text-primary font-medium')}>{item.label}</span>}
+										{form !== 'icons' && <span className={clsx(index === highlightedIndex && 'text-primary font-medium')}>{item.label}</span>}
 									</Link>
 								))}
+								{form === 'icons' && searchButton}
 							</div>
 						</>
 					)}
 
-					{form !== 'full' && <SearchButton variant={form} />}
+					{form === 'mini' && searchButton}
 				</Card>
 			</HomeDraggableLayer>
 		)
