@@ -1,9 +1,21 @@
-import { toBase64Utf8, getRef, createTree, createCommit, updateRef, createBlob, type TreeItem } from '@/lib/github-client'
+import {
+	toBase64Utf8,
+	getRef,
+	createTree,
+	createCommit,
+	updateRef,
+	createBlob,
+	readTextFileFromRepo,
+	listRepoDirEntries,
+	type TreeItem
+} from '@/lib/github-client'
 import { fileToBase64NoPrefix, hashFileSHA256 } from '@/lib/file-utils'
-import { prepareBlogsIndex } from '@/lib/blog-index'
+import { buildBlogsIndex, readBlogsIndexStrict } from '@/lib/blog-index'
+import { assertValidBlogSlug } from '@/lib/blog-slug'
 import { getAuthToken } from '@/lib/auth'
 import { GITHUB_CONFIG } from '@/consts'
 import type { ImageItem } from '../types'
+import type { BlogConfig } from '@/app/blog/types'
 import { getFileExt } from '@/lib/utils'
 import { toast } from 'sonner'
 import { formatDateTimeLocal } from '../stores/write-store'
@@ -25,13 +37,25 @@ export type PushBlogParams = {
 	originalSlug?: string | null
 }
 
-export async function pushBlog(params: PushBlogParams): Promise<void> {
+export type PushBlogResult = {
+	slug: string
+	renamed: boolean
+}
+
+export async function pushBlog(params: PushBlogParams): Promise<PushBlogResult> {
 	const { form, cover, images, mode = 'create', originalSlug } = params
 
-	if (!form?.slug) throw new Error('需要 slug')
-
-	if (mode === 'edit' && originalSlug && originalSlug !== form.slug) {
-		throw new Error('编辑模式下不支持修改 slug，请保持原 slug 不变')
+	assertValidBlogSlug(form?.slug, 'slug')
+	const targetSlug = form.slug
+	const isEdit = mode === 'edit'
+	if (isEdit && !originalSlug) {
+		throw new Error('编辑模式缺少 originalSlug，无法确定源文章目录')
+	}
+	const sourceSlug = isEdit ? originalSlug! : ''
+	if (isEdit) assertValidBlogSlug(sourceSlug, '原 slug')
+	const isRename = isEdit && sourceSlug !== targetSlug
+	if (isRename && sourceSlug.toLowerCase() === targetSlug.toLowerCase()) {
+		throw new Error('不支持仅修改大小写的 slug 改名，请使用不同的名称')
 	}
 
 	// 获取认证 token（自动从全局认证状态获取）
@@ -40,9 +64,46 @@ export async function pushBlog(params: PushBlogParams): Promise<void> {
 	toast.info('正在获取分支信息...')
 	const refData = await getRef(token, GITHUB_CONFIG.OWNER, GITHUB_CONFIG.REPO, `heads/${GITHUB_CONFIG.BRANCH}`)
 	const latestCommitSha = refData.sha
+	const repoArgs = [token, GITHUB_CONFIG.OWNER, GITHUB_CONFIG.REPO] as const
 
-	const basePath = `public/blogs/${form.slug}`
-	const commitMessage = mode === 'edit' ? `更新文章: ${form.slug}` : `新增文章: ${form.slug}`
+	// 所有读取固定在 latestCommitSha 快照上，且先于任何 blob/tree 写入，失败不会留下部分提交
+	let likeSlug: string | undefined
+	if (isEdit) {
+		const sourceConfigText = await readTextFileFromRepo(...repoArgs, `public/blogs/${sourceSlug}/config.json`, latestCommitSha)
+		if (sourceConfigText === null) throw new Error('源文章不存在或已被删除')
+		let sourceConfig: BlogConfig
+		try {
+			sourceConfig = JSON.parse(sourceConfigText)
+		} catch {
+			throw new Error('源文章配置 JSON 解析失败')
+		}
+		if (!sourceConfig || typeof sourceConfig !== 'object' || Array.isArray(sourceConfig)) {
+			throw new Error('源文章配置格式无效')
+		}
+		if (typeof sourceConfig.redirect === 'string') {
+			throw new Error('源地址是旧别名，请编辑实际文章')
+		}
+		const sourceMdText = await readTextFileFromRepo(...repoArgs, `public/blogs/${sourceSlug}/index.md`, latestCommitSha)
+		if (sourceMdText === null) throw new Error('源文章正文不存在或已被删除')
+		likeSlug = sourceConfig.likeSlug || sourceSlug
+	}
+
+	const currentIndex = await readBlogsIndexStrict(...repoArgs, latestCommitSha)
+
+	if (isRename) {
+		// 与索引中任何条目仅大小写不同也视为冲突，避免 Windows 工作树或 URL 大小写混淆
+		const occupiedInIndex = currentIndex.some(item => item.slug.toLowerCase() === targetSlug.toLowerCase())
+		if (occupiedInIndex) throw new Error('目标 slug 已被索引或其他文章占用')
+
+		// 浅层枚举 public/blogs 全部直接子项，一次请求即可覆盖未入索引的旧别名/仅含图片目录及其大小写变体
+		const blogDirEntries = await listRepoDirEntries(...repoArgs, 'public/blogs', latestCommitSha)
+		if (blogDirEntries.some(entry => entry.name.toLowerCase() === targetSlug.toLowerCase())) {
+			throw new Error('目标 slug 目录或旧别名已存在，拒绝覆盖')
+		}
+	}
+
+	const basePath = `public/blogs/${targetSlug}`
+	const commitMessage = mode === 'edit' ? `更新文章: ${targetSlug}` : `新增文章: ${targetSlug}`
 
 	// collect all local images (content + cover)
 	const allLocalImages: Array<{ img: Extract<ImageItem, { type: 'file' }>; id: string }> = []
@@ -75,7 +136,7 @@ export async function pushBlog(params: PushBlogParams): Promise<void> {
 			const hash = img.hash || (await hashFileSHA256(img.file))
 			const ext = getFileExt(img.file.name)
 			const filename = `${hash}${ext}`
-			const publicPath = `/blogs/${form.slug}/${filename}`
+			const publicPath = `/blogs/${targetSlug}/${filename}`
 
 			if (!uploadedHashes.has(hash)) {
 				const path = `${basePath}/${filename}`
@@ -127,7 +188,8 @@ export async function pushBlog(params: PushBlogParams): Promise<void> {
 		summary: form.summary,
 		cover: coverPath,
 		hidden: form.hidden,
-		category: form.category
+		category: form.category,
+		likeSlug
 	}
 
 	const configBlob = await createBlob(token, GITHUB_CONFIG.OWNER, GITHUB_CONFIG.REPO, toBase64Utf8(JSON.stringify(config, null, 2)), 'base64')
@@ -138,13 +200,35 @@ export async function pushBlog(params: PushBlogParams): Promise<void> {
 		sha: configBlob.sha
 	})
 
+	if (isRename) {
+		// 保留旧目录图片等既有资源；旧 config 指向新 slug，旧正文删除避免重复内容，全部随本次提交原子生效
+		const oldBasePath = `public/blogs/${sourceSlug}`
+		const redirectBlob = await createBlob(
+			token,
+			GITHUB_CONFIG.OWNER,
+			GITHUB_CONFIG.REPO,
+			toBase64Utf8(JSON.stringify({ redirect: targetSlug }, null, 2)),
+			'base64'
+		)
+		treeItems.push({
+			path: `${oldBasePath}/config.json`,
+			mode: '100644',
+			type: 'blob',
+			sha: redirectBlob.sha
+		})
+		treeItems.push({
+			path: `${oldBasePath}/index.md`,
+			mode: '100644',
+			type: 'blob',
+			sha: null
+		})
+	}
+
 	// prepare and create blob for blogs index
-	const indexJson = await prepareBlogsIndex(
-		token,
-		GITHUB_CONFIG.OWNER,
-		GITHUB_CONFIG.REPO,
+	const nextIndex = buildBlogsIndex(
+		currentIndex,
 		{
-			slug: form.slug,
+			slug: targetSlug,
 			title: form.title,
 			tags: form.tags,
 			date: dateStr,
@@ -153,9 +237,9 @@ export async function pushBlog(params: PushBlogParams): Promise<void> {
 			hidden: form.hidden,
 			category: form.category
 		},
-		GITHUB_CONFIG.BRANCH
+		isRename ? [sourceSlug] : []
 	)
-	const indexBlob = await createBlob(token, GITHUB_CONFIG.OWNER, GITHUB_CONFIG.REPO, toBase64Utf8(indexJson), 'base64')
+	const indexBlob = await createBlob(token, GITHUB_CONFIG.OWNER, GITHUB_CONFIG.REPO, toBase64Utf8(JSON.stringify(nextIndex, null, 2)), 'base64')
 	treeItems.push({
 		path: 'public/blogs/index.json',
 		mode: '100644',
@@ -169,11 +253,13 @@ export async function pushBlog(params: PushBlogParams): Promise<void> {
 
 	// create commit
 	toast.info('正在创建提交...')
-	const commitData = await createCommit(token, GITHUB_CONFIG.OWNER, GITHUB_CONFIG.REPO, commitMessage, treeData.sha, [latestCommitSha])
+	const commitMessageFinal = isRename ? `重命名文章 slug: ${sourceSlug} -> ${targetSlug}` : commitMessage
+	const commitData = await createCommit(token, GITHUB_CONFIG.OWNER, GITHUB_CONFIG.REPO, commitMessageFinal, treeData.sha, [latestCommitSha])
 
 	// update branch reference
 	toast.info('正在更新分支...')
 	await updateRef(token, GITHUB_CONFIG.OWNER, GITHUB_CONFIG.REPO, `heads/${GITHUB_CONFIG.BRANCH}`, commitData.sha)
 
-	toast.success('发布成功！')
+	toast.success(isRename ? '发布成功！新链接与旧链接跳转将在部署后生效' : '发布成功！')
+	return { slug: targetSlug, renamed: isRename }
 }

@@ -18,7 +18,9 @@ type WriteStore = {
 	// Mode state
 	mode: 'create' | 'edit'
 	originalSlug: string | null
+	likeSlug: string | null
 	setMode: (mode: 'create' | 'edit', originalSlug?: string) => void
+	setOriginalSlug: (originalSlug: string) => void
 
 	// Form state
 	form: PublishForm
@@ -61,7 +63,9 @@ export const useWriteStore = create<WriteStore>((set, get) => ({
 	// Mode state
 	mode: 'create',
 	originalSlug: null,
+	likeSlug: null,
 	setMode: (mode, originalSlug) => set({ mode, originalSlug: originalSlug || null }),
+	setOriginalSlug: originalSlug => set({ originalSlug }),
 
 	// Form state
 	form: { ...initialForm },
@@ -183,12 +187,16 @@ export const useWriteStore = create<WriteStore>((set, get) => ({
 				cover = { id: coverId, type: 'url', url: blog.cover }
 			}
 
+			// 若通过旧别名打开，统一使用实际文章 slug，避免把修改写进别名目录
+			const actualSlug = blog.slug
+
 			// Set form
 			set({
 				mode: 'edit',
-				originalSlug: slug,
+				originalSlug: actualSlug,
+				likeSlug: blog.config.likeSlug || actualSlug,
 				form: {
-					slug,
+					slug: actualSlug,
 					title: blog.config.title || '',
 					md: blog.markdown,
 					tags: blog.config.tags || [],
@@ -227,6 +235,7 @@ export const useWriteStore = create<WriteStore>((set, get) => ({
 		set({
 			mode: 'create',
 			originalSlug: null,
+			likeSlug: null,
 			form: { ...initialForm, date: formatDateTimeLocal() },
 			images: [],
 			cover: null

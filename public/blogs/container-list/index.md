@@ -11,7 +11,7 @@
 
 ## List-GCC2.9
 
-![](/blogs/container-list/1a22d118651050e7.png)
+![](/blogs/Container-list/1a22d118651050e7.png)
 
 * 主要元素为一个指向`list_node`的指针`node`，因此**至少占用 4 字节空间**（32-bit系统）
 
@@ -98,7 +98,7 @@ struct _List_node : public _List_node_base {
 };
 ```
 
-![](/blogs/container-list/162c012fbb283c47.png)
+![](/blogs/Container-list/162c012fbb283c47.png)
 
 * 如图，双向链表的实现变得更加复杂，由于`list`继承自`_List_base`，因此至少占用的空间大小取决于`_M_impl`结构，即两个指针大小，**一共 8 字节**（32-bit系统）
 * 无论哪一个编译器版本，**双向链表（环状）尾端始终有一个空白节点**，用以实现前闭后开原则（详见[[STL 1] | C++ STL体系结构基础](https://past-blog.vercel.app/blog/Standard-Template-Library)）；上图中的`_M_node`即为空白节点，`list.end()`应指向此处

@@ -769,3 +769,79 @@
 .status-page .separator-dashed {
   border-top: 2px dashed var(--status-border);
 }
+
+/* === Live2D 互动与台词气泡 === */
+.status-page .live2d-viewer {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.status-page .live2d-stage {
+  /* 保留竖向滚动与双指缩放，轻点通过 pointer 事件判定，不拦截默认行为 */
+  touch-action: pan-y pinch-zoom;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* 让触摸/鼠标事件直接落到父级 .live2d-stage，避免 PIXI 在 canvas 上 preventDefault 阻断页面滚动 */
+.status-page .live2d-stage canvas {
+  pointer-events: none;
+}
+
+.status-page .live2d-bubble-layer {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(92%, 340px);
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 20;
+}
+
+.status-page .live2d-bubble {
+  position: relative;
+  pointer-events: none;
+  max-width: 100%;
+  padding: 7px 12px;
+  border: 2px solid var(--status-primary);
+  border-radius: 12px;
+  background: var(--status-card);
+  color: var(--status-text);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  font-family: var(--status-font-sans);
+  font-size: 13px;
+  line-height: 1.45;
+  text-align: center;
+  word-break: break-word;
+  animation: live2d-bubble-in 0.22s ease-out both;
+}
+
+.status-page.status-night-mode .live2d-bubble {
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28), 0 0 12px color-mix(in srgb, var(--status-primary) 18%, transparent);
+}
+
+@media (max-width: 767px) {
+  .status-page .live2d-bubble-layer {
+    top: 2.6rem;
+    width: min(92%, 300px);
+  }
+  .status-page .live2d-bubble {
+    padding: 6px 10px;
+    font-size: 12px;
+  }
+}
+
+@keyframes live2d-bubble-in {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .status-page .live2d-bubble {
+    animation: none !important;
+    transition: none !important;
+  }
+}

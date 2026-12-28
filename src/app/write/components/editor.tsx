@@ -6,7 +6,7 @@ import { useRef } from 'react'
 const defaultText = 'text'
 
 export function WriteEditor() {
-	const { form, updateForm, images, addFiles } = useWriteStore()
+	const { form, updateForm, images, addFiles, mode, originalSlug } = useWriteStore()
 	const textareaRef = useRef<HTMLTextAreaElement>(null)
 
 	const insertText = (text: string) => {
@@ -162,7 +162,7 @@ export function WriteEditor() {
 			transition={{ delay: INIT_DELAY }}
 			data-snow-surface=''
 			className='bg-card flex min-h-[800px] w-[800px] flex-col rounded-[40px] border p-6 shadow'>
-			<div className='mb-3 flex gap-3'>
+			<div className='mb-3 flex items-start gap-3'>
 				<input
 					type='text'
 					placeholder='标题'
@@ -170,13 +170,22 @@ export function WriteEditor() {
 					value={form.title}
 					onChange={e => updateForm({ title: e.target.value })}
 				/>
-				<input
-					type='text'
-					placeholder='slug（xx-xx）'
-					className='bg-card w-[200px] rounded-lg border px-3 py-2 text-sm'
-					value={form.slug}
-					onChange={e => updateForm({ slug: e.target.value })}
-				/>
+				<div className='w-[200px]'>
+					<input
+						type='text'
+						placeholder='slug（xx-xx）'
+						className='bg-card w-full rounded-lg border px-3 py-2 text-sm'
+						value={form.slug}
+						onChange={e => updateForm({ slug: e.target.value })}
+					/>
+					{mode === 'edit' && (
+						<p
+							className='text-secondary mt-1.5 text-xs leading-snug'
+							title='slug 支持字母、数字、连字符、下划线；不支持仅修改大小写的改名，改名后旧链接会自动跳转'>
+							{form.slug !== originalSlug ? '改名后链接变更，旧链接自动跳转' : '支持改名：限字母数字-_，不支持仅改大小写'}
+						</p>
+					)}
+				</div>
 			</div>
 			<textarea
 				ref={textareaRef}

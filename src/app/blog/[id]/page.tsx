@@ -15,7 +15,7 @@ export default function Page() {
 	const router = useRouter()
 	const { markAsRead } = useReadArticles()
 
-	const [blog, setBlog] = useState<{ config: BlogConfig; markdown: string; cover?: string } | null>(null)
+	const [blog, setBlog] = useState<{ slug: string; config: BlogConfig; markdown: string; cover?: string } | null>(null)
 	const [error, setError] = useState<string | null>(null)
 	const [loading, setLoading] = useState<boolean>(true)
 
@@ -30,7 +30,10 @@ export default function Page() {
 				if (!cancelled) {
 					setBlog(blogData)
 					setError(null)
-					markAsRead(slug)
+					markAsRead(blogData.slug)
+					if (blogData.slug !== slug) {
+						router.replace(`/blog/${encodeURIComponent(blogData.slug)}${window.location.search}${window.location.hash}`, { scroll: false })
+					}
 				}
 			} catch (e: any) {
 				if (!cancelled) setError(e?.message || '加载失败')
@@ -42,14 +45,16 @@ export default function Page() {
 		return () => {
 			cancelled = true
 		}
-	}, [slug, markAsRead])
+	}, [slug, markAsRead, router])
 
-	const title = useMemo(() => (blog?.config.title ? blog.config.title : slug), [blog?.config.title, slug])
+	const canonicalSlug = blog?.slug || slug
+	const title = useMemo(() => (blog?.config.title ? blog.config.title : canonicalSlug), [blog?.config.title, canonicalSlug])
 	const date = useMemo(() => dayjs(blog?.config.date).format('YYYY年 M月 D日'), [blog?.config.date])
 	const tags = blog?.config.tags || []
+	const likeSlug = blog ? blog.config.likeSlug || blog.slug : slug
 
 	const handleEdit = () => {
-		router.push(`/write/${slug}`)
+		router.push(`/write/${canonicalSlug}`)
 	}
 
 	if (!slug) {
@@ -77,7 +82,7 @@ export default function Page() {
 				date={date}
 				summary={blog.config.summary}
 				cover={blog.cover ? (blog.cover.startsWith('http') ? blog.cover : `${origin}${blog.cover}`) : undefined}
-				slug={slug}
+				slug={likeSlug}
 			/>
 
 			<motion.button
@@ -90,7 +95,7 @@ export default function Page() {
 				编辑
 			</motion.button>
 
-			{slug === 'liquid-grass' && <LiquidGrass />}
+			{canonicalSlug === 'liquid-grass' && <LiquidGrass />}
 		</>
 	)
 }

@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactElement, Fragment } from 'react'
-import parse, { type HTMLReactParserOptions, Element, type DOMNode } from 'html-react-parser'
+import parse, { attributesToProps, domToReact, type HTMLReactParserOptions, Element, type DOMNode } from 'html-react-parser'
 import { renderMarkdown, type TocItem } from '@/lib/markdown-renderer'
 import { MarkdownImage } from '@/components/markdown-image'
 import { CodeBlock } from '@/components/code-block'
@@ -48,6 +48,16 @@ export function useMarkdownRender(markdown: string): MarkdownRenderResult {
 							if (domNode instanceof Element && domNode.name === 'img') {
 								const { src, alt, title } = domNode.attribs
 								return <MarkdownImage src={src} alt={alt} title={title} />
+							}
+							// Wrap tables in a focusable scroll container, keeping table props and recursive inline rendering
+							if (domNode instanceof Element && domNode.name === 'table') {
+								return (
+									<div className='prose-table-scroll' tabIndex={0} role='region' aria-label='表格'>
+										<table {...attributesToProps(domNode.attribs, 'table')}>
+											{domToReact(domNode.children as DOMNode[], options)}
+										</table>
+									</div>
+								)
 							}
 							// Handle code block placeholders in text nodes
 							if (domNode.type === 'text' && domNode.data && domNode.data.includes('__CODE_BLOCK_')) {

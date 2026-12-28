@@ -194,6 +194,31 @@ export async function readTextFileFromRepo(token: string, owner: string, repo: s
 	}
 }
 
+export type RepoDirEntry = {
+	name: string
+	type: string
+}
+
+// 只读取单层目录项（一次 contents 请求），用于发布前可靠检查目录/旧别名大小写占用
+export async function listRepoDirEntries(token: string, owner: string, repo: string, path: string, ref: string): Promise<RepoDirEntry[]> {
+	const res = await fetch(`${GH_API}/repos/${owner}/${repo}/contents/${encodeURIComponent(path)}?ref=${encodeURIComponent(ref)}`, {
+		headers: {
+			Authorization: `Bearer ${token}`,
+			Accept: 'application/vnd.github+json',
+			'X-GitHub-Api-Version': '2022-11-28'
+		}
+	})
+	if (res.status === 401) handle401Error()
+	if (res.status === 422) handle422Error()
+	// 父目录 public/blogs 在发布快照中必然存在，404 也视为异常中止，不能当作空目录继续
+	if (!res.ok) throw new Error(`read directory failed: ${res.status}`)
+	const data: unknown = await res.json()
+	if (!Array.isArray(data) || data.some(item => !item || typeof (item as RepoDirEntry).name !== 'string')) {
+		throw new Error('read directory failed: invalid response')
+	}
+	return data as RepoDirEntry[]
+}
+
 export async function listRepoFilesRecursive(token: string, owner: string, repo: string, path: string, ref: string): Promise<string[]> {
 	async function fetchPath(targetPath: string): Promise<string[]> {
 		const res = await fetch(`${GH_API}/repos/${owner}/${repo}/contents/${encodeURIComponent(targetPath)}?ref=${encodeURIComponent(ref)}`, {

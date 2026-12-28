@@ -13,7 +13,7 @@ export default function EditBlogPage() {
 	const params = useParams() as { slug?: string }
 	const slug = params?.slug || ''
 
-	const { form, cover } = useWriteStore()
+	const { form, cover, likeSlug, originalSlug } = useWriteStore()
 	const { isPreview, closePreview } = usePreviewStore()
 	const { loading } = useLoadBlog(slug)
 
@@ -28,7 +28,7 @@ export default function EditBlogPage() {
 	}
 
 	return isPreview ? (
-		<WritePreview form={form} coverPreviewUrl={coverPreviewUrl} onClose={closePreview} slug={slug} />
+		<WritePreview form={form} coverPreviewUrl={coverPreviewUrl} onClose={closePreview} slug={likeSlug || originalSlug || slug} />
 	) : (
 		<>
 			<div className='flex h-full justify-center gap-6 px-6 pt-24 pb-12'>

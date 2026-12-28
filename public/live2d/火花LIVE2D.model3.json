@@ -6,7 +6,14 @@
 			"tex2048/texture_00.png"
 		],
 		"Physics": "火花LIVE2D.physics3.json",
-		"DisplayInfo": "火花LIVE2D.cdi3.json"
+		"DisplayInfo": "火花LIVE2D.cdi3.json",
+		"Motions": {
+			"Idle": [
+				{
+					"File": "火花待机.motion3.json"
+				}
+			]
+		}
 	},
 	"Groups": [
 		{

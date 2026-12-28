@@ -13,6 +13,8 @@
 # testing
 /coverage
 /scripts/test-theme.cjs
+/scripts/test-blog-rename.cjs
+/scripts/test-live2d.cjs
 
 # next.js
 /.next/
