@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises'
+import { readFile, readdir } from 'node:fs/promises'
 import path from 'node:path'
 import aboutData from '@/app/about/list.json'
 import bloggers from '@/app/bloggers/list.json'
@@ -61,11 +61,23 @@ export async function buildSearchIndex(root = process.cwd()): Promise<SearchDocu
 	const index = JSON.parse(await readFile(path.join(blogsRoot, 'index.json'), 'utf8')) as BlogIndexEntry[]
 	const documents: SearchDocument[] = []
 	const seenSlugs = new Set<string>()
+	const seenDirectories = new Set<string>()
+	const directoryNames = (await readdir(blogsRoot, { withFileTypes: true })).filter(entry => entry.isDirectory()).map(entry => entry.name)
+	const exactDirectoryNames = new Set(directoryNames)
+	const directoriesByLowercase = new Map<string, string[]>()
+	for (const name of directoryNames) {
+		const lowercase = name.toLowerCase()
+		directoriesByLowercase.set(lowercase, [...(directoriesByLowercase.get(lowercase) ?? []), name])
+	}
 
 	for (const item of index) {
 		if (!isPublicBlogMetadata(item) || seenSlugs.has(item.slug)) continue
 
-		const directory = path.join(blogsRoot, item.slug)
+		const caseInsensitiveMatches = directoriesByLowercase.get(item.slug.toLowerCase()) ?? []
+		const directoryName = exactDirectoryNames.has(item.slug) ? item.slug : caseInsensitiveMatches.length === 1 ? caseInsensitiveMatches[0] : undefined
+		if (!directoryName || seenDirectories.has(directoryName)) continue
+
+		const directory = path.join(blogsRoot, directoryName)
 		const visibility = await readBlogVisibility(directory)
 		if (!isPublicBlogMetadata({ slug: item.slug, hidden: visibility.hidden ?? item.hidden, redirect: visibility.redirect })) continue
 
@@ -78,12 +90,13 @@ export async function buildSearchIndex(root = process.cwd()): Promise<SearchDocu
 		}
 
 		seenSlugs.add(item.slug)
+		seenDirectories.add(directoryName)
 		documents.push({
 			id: `article:${item.slug}`,
 			kind: 'article',
 			category: item.category?.trim() || '未分类',
 			title: item.title.trim() || item.slug,
-			href: `/blog/${encodeURIComponent(item.slug)}`,
+			href: `/blog/${encodeURIComponent(directoryName)}`,
 			tags: unique(item.tags ?? []),
 			summary: item.summary?.trim() ?? '',
 			content: markdownToSearchText(markdown)

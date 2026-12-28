@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import test from 'node:test'
@@ -154,15 +155,25 @@ test('隐藏、重定向和非法 slug 不进入公开文章候选', () => {
 })
 
 function expectedPublicArticleSlugs() {
-	const index = JSON.parse(readFileSync(path.join(root, 'public/blogs/index.json'), 'utf8'))
+	const blogsRoot = path.join(root, 'public/blogs')
+	const index = JSON.parse(readFileSync(path.join(blogsRoot, 'index.json'), 'utf8'))
+	const directoryNames = readdirSync(blogsRoot, { withFileTypes: true }).filter(entry => entry.isDirectory()).map(entry => entry.name)
 	const candidates = new Set()
+	const seenDirectories = new Set()
 	for (const item of index) {
 		if (!isPublicBlogMetadata(item) || candidates.has(item.slug)) continue
-		const directory = path.join(root, 'public/blogs', item.slug)
+		const exactMatch = directoryNames.find(name => name === item.slug)
+		const caseInsensitiveMatches = directoryNames.filter(name => name.toLowerCase() === item.slug.toLowerCase())
+		const directoryName = exactMatch ?? (caseInsensitiveMatches.length === 1 ? caseInsensitiveMatches[0] : undefined)
+		if (!directoryName || seenDirectories.has(directoryName)) continue
+		const directory = path.join(blogsRoot, directoryName)
 		const configPath = path.join(directory, 'config.json')
 		const config = existsSync(configPath) ? JSON.parse(readFileSync(configPath, 'utf8')) : {}
 		if (!isPublicBlogMetadata({ slug: item.slug, hidden: config.hidden ?? item.hidden, redirect: config.redirect })) continue
-		if (existsSync(path.join(directory, 'index.md'))) candidates.add(item.slug)
+		if (existsSync(path.join(directory, 'index.md'))) {
+			candidates.add(item.slug)
+			seenDirectories.add(directoryName)
+		}
 	}
 	return candidates
 }
@@ -172,7 +183,6 @@ test('真实文章语料可检索正文且不泄露被排除文章元数据', ()
 	const candidates = expectedPublicArticleSlugs()
 	assert.ok(candidates.size > 0)
 	const excludedSlugs = index.map(item => item.slug).filter(slug => !candidates.has(slug))
-	assert.ok(excludedSlugs.length > 0)
 	for (const slug of excludedSlugs) assert.equal(candidates.has(slug), false)
 
 	const markdown = readFileSync(path.join(root, 'public/blogs/first-article/index.md'), 'utf8')
@@ -180,6 +190,34 @@ test('真实文章语料可检索正文且不泄露被排除文章元数据', ()
 	assert.ok(text.includes('没有付诸实践'))
 	assert.ok(text.includes('开源 blog 项目'))
 	assert.ok(!text.includes('bilibili.com'))
+})
+
+test('索引 slug 与实际目录大小写不同时使用真实目录并排除隐藏文章', async t => {
+	const temporaryRoot = mkdtempSync(path.join(tmpdir(), 'past-blog-search-'))
+	t.after(() => rmSync(temporaryRoot, { recursive: true, force: true }))
+	const blogsRoot = path.join(temporaryRoot, 'public/blogs')
+	const visibleDirectory = path.join(blogsRoot, 'container-list')
+	const hiddenDirectory = path.join(blogsRoot, 'hidden-entry')
+	mkdirSync(visibleDirectory, { recursive: true })
+	mkdirSync(hiddenDirectory, { recursive: true })
+	writeFileSync(
+		path.join(blogsRoot, 'index.json'),
+		JSON.stringify([
+			{ slug: 'Container-list', title: '容器列表' },
+			{ slug: 'Hidden-entry', title: '隐藏文章' }
+		])
+	)
+	writeFileSync(path.join(visibleDirectory, 'index.md'), '# 容器列表\n容器正文')
+	writeFileSync(path.join(hiddenDirectory, 'index.md'), '# 隐藏文章\n隐藏正文')
+	writeFileSync(path.join(hiddenDirectory, 'config.json'), JSON.stringify({ hidden: true }))
+
+	const documents = await buildSearchIndex(temporaryRoot)
+	const articles = documents.filter(document => document.kind === 'article')
+	assert.equal(articles.length, 1)
+	assert.equal(articles[0].id, 'article:Container-list')
+	assert.equal(articles[0].href, '/blog/container-list')
+	assert.ok(articles[0].content.includes('容器正文'))
+	assert.equal(articles.some(document => document.id === 'article:Hidden-entry'), false)
 })
 
 test('真实静态索引覆盖全部公开文章和主要页面，且链接唯一', async t => {
@@ -190,6 +228,7 @@ test('真实静态索引覆盖全部公开文章和主要页面，且链接唯�
 	const blogIndex = JSON.parse(readFileSync(path.join(root, 'public/blogs/index.json'), 'utf8'))
 	const excludedSlugs = blogIndex.map(item => item.slug).filter(slug => !expectedArticles.has(slug))
 	assert.equal(articles.length, expectedArticles.size)
+	assert.deepEqual(articles.map(document => document.id).sort(), [...expectedArticles].map(slug => `article:${slug}`).sort())
 	for (const slug of excludedSlugs) assert.equal(articles.some(document => document.id === `article:${slug}`), false)
 	assert.equal(new Set(documents.map(document => document.id)).size, documents.length)
 	assert.equal(new Set(documents.map(document => document.href)).size, documents.length)
