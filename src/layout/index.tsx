@@ -10,6 +10,7 @@ import { useSize, useSizeInit } from '@/hooks/use-size'
 import { useConfigStore } from '@/app/(home)/stores/config-store'
 import { ScrollTopButton } from '@/components/scroll-top-button'
 import MusicCard from '@/components/music-card'
+import SearchProvider from '@/components/site-search'
 import ThemeToggle from '@/components/theme-toggle'
 import { useThemeInit, useThemeStore } from '@/hooks/use-theme'
 import { getThemeAppearance } from '@/lib/theme'
@@ -59,12 +60,14 @@ export default function Layout({ children }: PropsWithChildren) {
 			)}
 			<BlurredBubblesBackground colors={appearance.backgroundColors} alpha={mode === 'dark' ? 0.55 : 0.8} regenerateKey={regenerateKey} />
 
-			<SnowfallBackground enabled={siteContent.enableChristmas} preview={christmasPreview}>
-				{children}
-				<NavCard />
+			<SearchProvider>
+				<SnowfallBackground enabled={siteContent.enableChristmas} preview={christmasPreview}>
+					{children}
+					<NavCard />
 
-				{!maxSM && cardStyles.musicCard?.enabled !== false && <MusicCard />}
-			</SnowfallBackground>
+					{!maxSM && cardStyles.musicCard?.enabled !== false && <MusicCard />}
+				</SnowfallBackground>
+			</SearchProvider>
 			<ThemeToggle />
 
 			{maxSM && init && <ScrollTopButton className='bg-brand/20 fixed right-6 bottom-8 z-50 shadow-md' />}
