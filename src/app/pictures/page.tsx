@@ -5,7 +5,7 @@ import { motion } from 'motion/react'
 import { toast } from 'sonner'
 import initialList from './list.json'
 import { RandomLayout } from './components/random-layout'
-import UploadDialog from './components/upload-dialog'
+import UploadDialog, { type UploadPayload } from './components/upload-dialog'
 import { pushPictures } from './services/push-pictures'
 import { useAuthStore } from '@/hooks/use-auth'
 import { useConfigStore } from '@/app/(home)/stores/config-store'
@@ -16,6 +16,7 @@ export interface Picture {
 	id: string
 	uploadedAt: string
 	description?: string
+	noteColor?: string
 	image?: string
 	images?: string[]
 }
@@ -34,7 +35,7 @@ export default function Page() {
 	const { siteContent } = useConfigStore()
 	const hideEditButton = siteContent.hideEditButton ?? false
 
-	const handleUploadSubmit = ({ images, description }: { images: ImageItem[]; description: string }) => {
+	const handleUploadSubmit = ({ images, description, uploadedAt, noteColor }: UploadPayload) => {
 		const now = new Date().toISOString()
 
 		if (images.length === 0) {
@@ -49,8 +50,9 @@ export default function Page() {
 
 		const newPicture: Picture = {
 			id,
-			uploadedAt: now,
+			uploadedAt: uploadedAt || now,
 			description: desc,
+			noteColor,
 			images: imageUrls
 		}
 

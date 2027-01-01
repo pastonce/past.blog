@@ -1,12 +1,15 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { motion } from 'motion/react'
+import { motion, useDragControls } from 'motion/react'
+import { GripHorizontal, X } from 'lucide-react'
 import { useCenterInit, useCenterStore } from '@/hooks/use-center'
 import { Picture } from '../page'
 import siteContent from '@/config/site-content.json'
 import { cn } from '@/lib/utils'
 import { useSize } from '@/hooks/use-size'
+import { NoteText } from './note-text'
+import styles from './note.module.css'
 
 interface RandomLayoutProps {
 	pictures: Picture[]
@@ -33,6 +36,7 @@ interface FloatingImageProps {
 	position: PositionedItem
 	description?: string
 	uploadedAt?: string
+	noteColor?: string
 	pictureId: string
 	imageIndex: number | 'single'
 	isEditMode?: boolean
@@ -45,6 +49,7 @@ type UrlItem = {
 	groupIndex: number
 	description?: string
 	uploadedAt?: string
+	noteColor?: string
 	pictureId: string
 	imageIndex: number | 'single'
 }
@@ -59,6 +64,7 @@ const buildUrlList = (pictures: Picture[]): UrlItem[] => {
 				groupIndex: index,
 				description: picture.description,
 				uploadedAt: picture.uploadedAt,
+				noteColor: picture.noteColor,
 				pictureId: picture.id,
 				imageIndex: 'single'
 			})
@@ -71,6 +77,7 @@ const buildUrlList = (pictures: Picture[]): UrlItem[] => {
 					groupIndex: index,
 					description: picture.description,
 					uploadedAt: picture.uploadedAt,
+					noteColor: picture.noteColor,
 					pictureId: picture.id,
 					imageIndex: imageIndex
 				}))
@@ -85,18 +92,18 @@ let lastZIndex = 10
 const TOP_Z_INDEX = 9999
 const PHOTO_FRAME_WIDTH = 8
 
-const formatUploadedAt = (uploadedAt?: string) => {
-	if (!uploadedAt) return ''
+// 日历式日期层次：月日突出，年份与时分小号等宽；无效输入原样回退，空值不显示
+const getNoteDateParts = (uploadedAt?: string) => {
+	if (!uploadedAt) return null
 	const date = new Date(uploadedAt)
-	if (Number.isNaN(date.getTime())) return uploadedAt
+	if (Number.isNaN(date.getTime())) return { raw: uploadedAt } as const
 
-	const year = date.getFullYear()
 	const month = String(date.getMonth() + 1).padStart(2, '0')
 	const day = String(date.getDate()).padStart(2, '0')
 	const hours = String(date.getHours()).padStart(2, '0')
 	const minutes = String(date.getMinutes()).padStart(2, '0')
 
-	return `${year}-${month}-${day} ${hours}:${minutes}`
+	return { monthDay: `${month}.${day}`, year: String(date.getFullYear()), time: `${hours}:${minutes}` } as const
 }
 
 const loadSavedOffset = (url: string): { x: number; y: number } => {
@@ -127,6 +134,7 @@ const FloatingImage = ({
 	position,
 	description,
 	uploadedAt,
+	noteColor,
 	pictureId,
 	imageIndex,
 	isEditMode,
@@ -190,8 +198,20 @@ const FloatingImage = ({
 
 	const [isZoomed, setIsZoomed] = useState(false)
 	const dragStartOffsetRef = useRef({ x: 0, y: 0 })
+	const noteDragControls = useDragControls()
+
+	useEffect(() => {
+		if (!isZoomed) return
+		const handler = (event: KeyboardEvent) => {
+			if (event.key === 'Escape') setIsZoomed(false)
+		}
+		window.addEventListener('keydown', handler)
+		return () => window.removeEventListener('keydown', handler)
+	}, [isZoomed])
 
 	if (!position || !show) return null
+
+	const noteDate = getNoteDateParts(uploadedAt)
 
 	return (
 		<>
@@ -206,6 +226,18 @@ const FloatingImage = ({
 					style={{ zIndex: TOP_Z_INDEX }}
 					className='bg-card fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-xl'
 				/>
+			)}
+			{isZoomed && (
+				<motion.button
+					type='button'
+					aria-label='关闭预览'
+					initial={{ opacity: 0 }}
+					animate={{ opacity: 1 }}
+					onClick={() => setIsZoomed(false)}
+					style={{ zIndex: TOP_Z_INDEX + 2 }}
+					className='fixed top-4 right-4 flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-black/60 text-white shadow-lg backdrop-blur-sm transition-colors hover:bg-black/80'>
+					<X className='h-5 w-5' />
+				</motion.button>
 			)}
 			<motion.div
 				drag={!isZoomed}
@@ -334,19 +366,43 @@ const FloatingImage = ({
 			{isZoomed && description && (
 				<motion.div
 					drag
+					dragListener={false}
+					dragControls={noteDragControls}
 					dragConstraints={maxSM ? undefined : bodyRef}
 					dragMomentum={false}
-					className='fixed min-h-[150px] w-[200px] cursor-pointer p-6 shadow'
+					className={cn('fixed flex max-h-[60vh] w-[280px] max-w-[calc(100vw-24px)] flex-col p-5 max-sm:max-h-[45dvh] max-sm:w-[220px]', styles.note)}
 					style={{
-						backgroundColor: siteContent.backgroundColors[groupIndex % siteContent.backgroundColors.length],
+						// 底色沿用用户选色/组序号自动取色；点阵与阴影在 note.module.css，墨色固定不随日夜变化
+						backgroundColor: noteColor ?? siteContent.backgroundColors[groupIndex % siteContent.backgroundColors.length],
 						zIndex: TOP_Z_INDEX + 1,
 						right: maxSM ? 12 : centerX / 3,
-						top: maxSM ? 12 : centerY
+						// 窄屏顶距 64 避开关闭按钮；桌面底部定位，配合 max-h 保证初始完整可见
+						...(maxSM ? { top: 64 } : { bottom: '8vh' })
 					}}
 					initial={{ opacity: 0, scale: 0.4 }}
 					animate={{ opacity: 1, scale: 1 }}>
-					<div className='text-secondary mb-2 text-xs'>{formatUploadedAt(uploadedAt)}</div>
-					<div className='text-sm'>{description}</div>
+					<div aria-hidden='true' className={styles.tape} />
+					<div aria-hidden='true' className={styles.fold} />
+					<div onPointerDown={event => noteDragControls.start(event)} className={styles.handle}>
+						{noteDate && (
+							<div className={styles.dateRow}>
+								{'raw' in noteDate ? (
+									<span className={styles.dateRaw}>{noteDate.raw}</span>
+								) : (
+									<>
+										<span className={styles.monthDay}>{noteDate.monthDay}</span>
+										<span className={styles.dateMeta}>
+											{noteDate.year} · {noteDate.time}
+										</span>
+									</>
+								)}
+							</div>
+						)}
+						<GripHorizontal className='h-3.5 w-3.5 shrink-0 opacity-50' />
+					</div>
+					<div className={styles.body}>
+						<NoteText text={description} />
+					</div>
 				</motion.div>
 			)}
 		</>
@@ -445,6 +501,7 @@ export const RandomLayout = ({ pictures, isEditMode = false, onDeleteSingle, onD
 						position={position}
 						description={item.description}
 						uploadedAt={item.uploadedAt}
+						noteColor={item.noteColor}
 						pictureId={item.pictureId}
 						imageIndex={item.imageIndex}
 						isEditMode={isEditMode}

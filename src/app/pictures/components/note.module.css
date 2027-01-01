@@ -1,0 +1,105 @@
+/* 手帐纸页：点阵纸底 + 多层纸边阴影，底色由 inline style 注入（用户选色/自动取色） */
+.note {
+	border-radius: 3px;
+	background-image:
+		linear-gradient(135deg, rgba(255, 255, 255, 0.16), rgba(0, 0, 0, 0.045)),
+		radial-gradient(rgba(59, 48, 32, 0.09) 1px, transparent 1.4px);
+	background-size: auto, 14px 14px;
+	box-shadow:
+		0 1px 1px rgba(0, 0, 0, 0.08),
+		2px 6px 18px rgba(0, 0, 0, 0.22),
+		inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+}
+
+/* 斜贴的半透明纹理胶带，位于纸页上沿之外，不遮挡内容 */
+.tape {
+	position: absolute;
+	top: -9px;
+	left: 50%;
+	width: 72px;
+	height: 20px;
+	transform: translateX(-50%) rotate(-4deg);
+	border-radius: 1px;
+	background:
+		repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.28) 0 4px, rgba(255, 255, 255, 0.1) 4px 8px),
+		rgba(255, 255, 255, 0.32);
+	backdrop-filter: blur(2px);
+	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+	pointer-events: none;
+}
+
+/* 右下角折纸 */
+.fold {
+	position: absolute;
+	right: 0;
+	bottom: 0;
+	width: 18px;
+	height: 18px;
+	background: linear-gradient(315deg, rgba(0, 0, 0, 0.14) 0%, rgba(255, 255, 255, 0.4) 55%, rgba(255, 255, 255, 0.15) 100%);
+	clip-path: polygon(100% 0, 0 100%, 100% 100%);
+	border-bottom-right-radius: 3px;
+	pointer-events: none;
+}
+
+/* 日期栏兼拖动手柄，整栏 touch-action: none 供拖拽，正文不受影响 */
+.handle {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	margin-bottom: 10px;
+	padding-bottom: 10px;
+	border-bottom: 1px solid rgba(0, 0, 0, 0.12);
+	cursor: grab;
+	touch-action: none;
+	user-select: none;
+	color: #504431;
+}
+
+.handle:active {
+	cursor: grabbing;
+}
+
+.dateRow {
+	display: flex;
+	align-items: baseline;
+	gap: 8px;
+	min-width: 0;
+}
+
+.monthDay {
+	font-size: 20px;
+	font-weight: 600;
+	line-height: 1;
+	letter-spacing: 0.04em;
+	font-variant-numeric: tabular-nums;
+}
+
+.dateMeta {
+	font-size: 12px;
+	letter-spacing: 0.08em;
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+.dateRaw {
+	font-size: 11px;
+	letter-spacing: 0.05em;
+	overflow-wrap: anywhere;
+}
+
+.body {
+	min-height: 0;
+	overflow-y: auto;
+	font-size: 15px;
+	line-height: 1.9;
+	line-break: strict;
+	overflow-wrap: break-word;
+	color: #2f2a20;
+	scrollbar-width: thin;
+}
+
+/* 覆盖 NoteText 段落的 mt-2，段距更舒展 */
+.body p + p {
+	margin-top: 0.75em;
+}
